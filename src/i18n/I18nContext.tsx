@@ -29,6 +29,28 @@ export const I18nProvider: React.FC<{
     document.documentElement.lang = meta.code;
     document.documentElement.dir = meta.dir;
     document.title = `${APP_CONFIG.brandName} — ${t.tagline}`;
+
+    const canonicalHref = `${window.location.origin}${window.location.pathname}`;
+    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement("link");
+      canonicalEl.rel = "canonical";
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.href = canonicalHref;
+
+    let ogUrlEl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrlEl) {
+      ogUrlEl = document.createElement("meta");
+      ogUrlEl.setAttribute("property", "og:url");
+      document.head.appendChild(ogUrlEl);
+    }
+    ogUrlEl.content = canonicalHref;
+
+    const ogLocaleEl = document.querySelector<HTMLMetaElement>('meta[property="og:locale"]');
+    if (ogLocaleEl) {
+      ogLocaleEl.content = meta.locale.replace("-", "_");
+    }
   }, [meta, t.tagline]);
 
   const value = useMemo(

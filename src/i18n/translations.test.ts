@@ -20,6 +20,7 @@ import {
   TRANSLATIONS,
 } from "./translations";
 import { BIAS_TRANSLATIONS } from "./biasTranslations";
+import { LEGAL_TRANSLATIONS } from "./legalTranslations";
 
 test("SUPPORTED_LANGUAGES includes Indonesian and 20 global languages", () => {
   assert.equal(SUPPORTED_LANGUAGES.length, 20);
@@ -189,6 +190,21 @@ test("Every supported language has localized cognitive bias tracker strings and 
       assert.notEqual(bt.sectionTitle, enBias.sectionTitle, `${lang.code} bias sectionTitle`);
       assert.notEqual(bt.biases.CONFIRMATION_BIAS, enBias.biases.CONFIRMATION_BIAS, `${lang.code} confirmation bias`);
       assert.notEqual(bt.biases.LOSS_AVERSION, enBias.biases.LOSS_AVERSION, `${lang.code} loss aversion`);
+    }
+  }
+});
+
+test("Every supported language has legal disclosure and clean workspace strings", () => {
+  const enLegal = LEGAL_TRANSLATIONS.en;
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const lt = LEGAL_TRANSLATIONS[lang.code];
+    assert.ok(lt, `Missing legal translations for ${lang.code}`);
+    assert.ok(lt.footerBtnLabel.length > 0);
+    assert.ok(lt.modalTitle.length > 0);
+    assert.ok(lt.cleanWorkspaceBtn.length > 0);
+    if (lang.code !== "en") {
+      assert.notEqual(lt.footerBtnLabel, enLegal.footerBtnLabel, `${lang.code} legal footerBtnLabel`);
+      assert.notEqual(lt.cleanWorkspaceBtn, enLegal.cleanWorkspaceBtn, `${lang.code} cleanWorkspaceBtn`);
     }
   }
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Download, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { Download, Eraser, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { useI18n } from "../../i18n/I18nContext";
+import { getLegalStrings } from "../../i18n/legalTranslations";
 import { CSharpBackupBundle } from "../../types/finance";
 import {
   getLocalStorageFootprint,
@@ -14,6 +15,7 @@ interface BackupModalProps {
   currentBundle: CSharpBackupBundle;
   onImportBundle: (bundle: CSharpBackupBundle) => void;
   onPurgeLocalData: () => void;
+  onStartCleanWorkspace: () => void;
 }
 
 export const BackupModal: React.FC<BackupModalProps> = ({
@@ -23,12 +25,15 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   currentBundle,
   onImportBundle,
   onPurgeLocalData,
+  onStartCleanWorkspace,
 }) => {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
+  const legal = getLegalStrings(language);
   const [tab, setTab] = useState<"backup" | "privacy">(initialTab);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
   const [confirmPurge, setConfirmPurge] = useState(false);
+  const [confirmClean, setConfirmClean] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -36,6 +41,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
       setTab(initialTab);
       setFeedback(null);
       setConfirmPurge(false);
+      setConfirmClean(false);
     }
   }, [isOpen, initialTab]);
 
@@ -94,8 +100,21 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     }
     onPurgeLocalData();
     setConfirmPurge(false);
+    setConfirmClean(false);
     setIsError(false);
     setFeedback(t.modals.purgedFeedback);
+  };
+
+  const handleCleanWorkspace = () => {
+    if (!confirmClean) {
+      setConfirmClean(true);
+      return;
+    }
+    onStartCleanWorkspace();
+    setConfirmClean(false);
+    setConfirmPurge(false);
+    setIsError(false);
+    setFeedback(legal.cleanWorkspaceFeedback);
   };
 
   return (
@@ -237,26 +256,56 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-xs text-[#64748B]">
-                  {t.modals.resetBaselineHint}
-                </span>
-                <button
-                  type="button"
-                  onClick={handlePurge}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium border transition-colors ${
-                    confirmPurge
-                      ? "bg-[#EF4444] text-white border-[#EF4444]"
-                      : "bg-[#090B0E] text-[#EF4444] border-[#EF4444]/40 hover:bg-[#EF4444]/10"
-                  }`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>
-                    {confirmPurge
-                      ? t.modals.confirmPurge
-                      : t.modals.purgeData}
+              <div className="space-y-2.5 pt-2 border-t border-[#1E2430]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-medium text-[#F8FAFC]">
+                      {legal.cleanWorkspaceTitle}
+                    </div>
+                    <div className="text-[11px] text-[#64748B]">
+                      {legal.cleanWorkspaceDesc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCleanWorkspace}
+                    data-testid="clean-workspace-btn"
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium border transition-colors shrink-0 ${
+                      confirmClean
+                        ? "bg-[#F59E0B] text-[#090B0E] border-[#F59E0B]"
+                        : "bg-[#090B0E] text-[#F59E0B] border-[#F59E0B]/40 hover:bg-[#F59E0B]/10"
+                    }`}
+                  >
+                    <Eraser className="h-3.5 w-3.5" />
+                    <span>
+                      {confirmClean
+                        ? legal.cleanWorkspaceConfirm
+                        : legal.cleanWorkspaceBtn}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1E2430]">
+                  <span className="text-xs text-[#64748B]">
+                    {t.modals.resetBaselineHint}
                   </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handlePurge}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium border transition-colors shrink-0 ${
+                      confirmPurge
+                        ? "bg-[#EF4444] text-white border-[#EF4444]"
+                        : "bg-[#090B0E] text-[#EF4444] border-[#EF4444]/40 hover:bg-[#EF4444]/10"
+                    }`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>
+                      {confirmPurge
+                        ? t.modals.confirmPurge
+                        : t.modals.purgeData}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

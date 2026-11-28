@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { APP_CONFIG } from "../config/appConfig";
 import { useI18n } from "../i18n/I18nContext";
+import { getLegalStrings } from "../i18n/legalTranslations";
 import { NavSection, UserTier } from "../types/finance";
 
 interface SidebarProps {
@@ -18,6 +19,7 @@ interface SidebarProps {
   tier: UserTier;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onOpenLegalModal: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -26,8 +28,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   tier,
   mobileOpen,
   onCloseMobile,
+  onOpenLegalModal,
 }) => {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
+  const legal = getLegalStrings(language);
 
   const navItems: {
     id: NavSection;
@@ -146,6 +150,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <BookOpen className="h-3.5 w-3.5 shrink-0" />
           <span>{t.sidebar.footerNote}</span>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMobile();
+            onOpenLegalModal();
+          }}
+          data-testid="open-legal-modal-btn"
+          className="w-full text-start pt-1 text-[11px] text-[#94A3B8] hover:text-[#38BDF8] underline underline-offset-4 transition-colors"
+        >
+          {legal.footerBtnLabel}
+        </button>
       </div>
     </div>
   );

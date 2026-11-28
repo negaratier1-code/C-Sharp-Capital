@@ -1,18 +1,60 @@
-import { useEffect, useMemo, useState } from "react";
-import { BackupModal } from "./components/modals/BackupModal";
-import { LicenseModal } from "./components/modals/LicenseModal";
-import { OwnerSetupDrawer } from "./components/modals/OwnerSetupDrawer";
-import { PreMortemReceiptModal } from "./components/modals/PreMortemReceiptModal";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
-import { DiagnosticView } from "./components/views/DiagnosticView";
-import { LedgerView } from "./components/views/LedgerView";
-import { MentalModelsView } from "./components/views/MentalModelsView";
 import { OverviewView } from "./components/views/OverviewView";
-import { ResearchBriefsView } from "./components/views/ResearchBriefsView";
-import { StressTestView } from "./components/views/StressTestView";
 import { I18nProvider } from "./i18n/I18nContext";
 import { detectBrowserLanguage, LanguageCode } from "./i18n/translations";
+
+const DiagnosticView = lazy(() =>
+  import("./components/views/DiagnosticView").then((m) => ({
+    default: m.DiagnosticView,
+  }))
+);
+const StressTestView = lazy(() =>
+  import("./components/views/StressTestView").then((m) => ({
+    default: m.StressTestView,
+  }))
+);
+const LedgerView = lazy(() =>
+  import("./components/views/LedgerView").then((m) => ({
+    default: m.LedgerView,
+  }))
+);
+const MentalModelsView = lazy(() =>
+  import("./components/views/MentalModelsView").then((m) => ({
+    default: m.MentalModelsView,
+  }))
+);
+const ResearchBriefsView = lazy(() =>
+  import("./components/views/ResearchBriefsView").then((m) => ({
+    default: m.ResearchBriefsView,
+  }))
+);
+const LicenseModal = lazy(() =>
+  import("./components/modals/LicenseModal").then((m) => ({
+    default: m.LicenseModal,
+  }))
+);
+const OwnerSetupDrawer = lazy(() =>
+  import("./components/modals/OwnerSetupDrawer").then((m) => ({
+    default: m.OwnerSetupDrawer,
+  }))
+);
+const BackupModal = lazy(() =>
+  import("./components/modals/BackupModal").then((m) => ({
+    default: m.BackupModal,
+  }))
+);
+const PreMortemReceiptModal = lazy(() =>
+  import("./components/modals/PreMortemReceiptModal").then((m) => ({
+    default: m.PreMortemReceiptModal,
+  }))
+);
+const LegalDisclaimerModal = lazy(() =>
+  import("./components/modals/LegalDisclaimerModal").then((m) => ({
+    default: m.LegalDisclaimerModal,
+  }))
+);
 import {
   CognitiveBiasTag,
   CSharpBackupBundle,
@@ -71,6 +113,7 @@ export default function App() {
 
   const [licenseModalOpen, setLicenseModalOpen] = useState(false);
   const [ownerDrawerOpen, setOwnerDrawerOpen] = useState(false);
+  const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [ownerConfig, setOwnerConfig] = useState<OwnerWhopConfig>(() =>
     loadOwnerWhopConfig()
   );
@@ -185,6 +228,11 @@ export default function App() {
     setLedger(SEED_LEDGER_ENTRIES);
   };
 
+  const handleStartCleanWorkspace = () => {
+    setDiagnostic(null);
+    setLedger([]);
+  };
+
   const handleOwnerPreviewTier = (tier: UserTier) => {
     if (tier === "FREE") {
       setLicense(DEFAULT_LICENSE);
@@ -217,6 +265,7 @@ export default function App() {
           tier={license.tier}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
+          onOpenLegalModal={() => setLegalModalOpen(true)}
         />
 
         <div
@@ -248,85 +297,116 @@ export default function App() {
               />
             )}
 
-            {activeSection === "diagnostic" && (
-              <DiagnosticView
-                result={diagnostic}
-                onSaveResult={setDiagnostic}
-              />
-            )}
+            <Suspense
+              fallback={
+                <div
+                  aria-busy="true"
+                  className="space-y-4 p-6 rounded-xl border border-[#1E2430] bg-[#11141A] animate-pulse"
+                >
+                  <div className="h-5 w-48 rounded bg-[#1E2430]" />
+                  <div className="h-3 w-80 max-w-full rounded bg-[#171C26]" />
+                  <div className="h-44 rounded-lg bg-[#090B0E] border border-[#1E2430]" />
+                </div>
+              }
+            >
+              {activeSection === "diagnostic" && (
+                <DiagnosticView
+                  result={diagnostic}
+                  onSaveResult={setDiagnostic}
+                />
+              )}
 
-            {activeSection === "stress-test" && (
-              <StressTestView
-                inputs={stressInputs}
-                onChangeInputs={setStressInputs}
-              />
-            )}
+              {activeSection === "stress-test" && (
+                <StressTestView
+                  inputs={stressInputs}
+                  onChangeInputs={setStressInputs}
+                />
+              )}
 
-            {activeSection === "ledger" && (
-              <LedgerView
-                entries={ledger}
-                onAddEntry={handleAddLedgerEntry}
-                onUpdateStatus={handleUpdateLedgerStatus}
-                onUpdateBiases={handleUpdateLedgerBiases}
-                onDeleteEntry={handleDeleteLedgerEntry}
-                onPrintReceipt={setReceiptEntry}
-              />
-            )}
+              {activeSection === "ledger" && (
+                <LedgerView
+                  entries={ledger}
+                  onAddEntry={handleAddLedgerEntry}
+                  onUpdateStatus={handleUpdateLedgerStatus}
+                  onUpdateBiases={handleUpdateLedgerBiases}
+                  onDeleteEntry={handleDeleteLedgerEntry}
+                  onPrintReceipt={setReceiptEntry}
+                />
+              )}
 
-            {activeSection === "mental-models" && (
-              <MentalModelsView
-                activeTier={license.tier}
-                onOpenLicenseModal={() => setLicenseModalOpen(true)}
-              />
-            )}
+              {activeSection === "mental-models" && (
+                <MentalModelsView
+                  activeTier={license.tier}
+                  onOpenLicenseModal={() => setLicenseModalOpen(true)}
+                />
+              )}
 
-            {activeSection === "research-briefs" && (
-              <ResearchBriefsView
-                activeTier={license.tier}
-                onOpenLicenseModal={() => setLicenseModalOpen(true)}
-                onSimulateRegime={handleSimulateRegimeFromBrief}
-              />
-            )}
+              {activeSection === "research-briefs" && (
+                <ResearchBriefsView
+                  activeTier={license.tier}
+                  onOpenLicenseModal={() => setLicenseModalOpen(true)}
+                  onSimulateRegime={handleSimulateRegimeFromBrief}
+                />
+              )}
+            </Suspense>
           </main>
         </div>
 
-        <LicenseModal
-          isOpen={licenseModalOpen}
-          onClose={() => setLicenseModalOpen(false)}
-          license={license}
-          onUpdateLicense={setLicense}
-          ownerConfig={ownerConfig}
-          onOpenOwnerDrawer={() => {
-            setLicenseModalOpen(false);
-            setOwnerDrawerOpen(true);
-          }}
-        />
+        <Suspense fallback={null}>
+          {licenseModalOpen && (
+            <LicenseModal
+              isOpen={licenseModalOpen}
+              onClose={() => setLicenseModalOpen(false)}
+              license={license}
+              onUpdateLicense={setLicense}
+              ownerConfig={ownerConfig}
+              onOpenOwnerDrawer={() => {
+                setLicenseModalOpen(false);
+                setOwnerDrawerOpen(true);
+              }}
+            />
+          )}
 
-        <OwnerSetupDrawer
-          isOpen={ownerDrawerOpen}
-          onClose={() => setOwnerDrawerOpen(false)}
-          activeTier={license.tier}
-          onSelectPreviewTier={handleOwnerPreviewTier}
-          ownerConfig={ownerConfig}
-          onSaveOwnerConfig={handleSaveOwnerConfig}
-          onResetOwnerConfig={handleResetOwnerConfig}
-        />
+          {ownerDrawerOpen && (
+            <OwnerSetupDrawer
+              isOpen={ownerDrawerOpen}
+              onClose={() => setOwnerDrawerOpen(false)}
+              activeTier={license.tier}
+              onSelectPreviewTier={handleOwnerPreviewTier}
+              ownerConfig={ownerConfig}
+              onSaveOwnerConfig={handleSaveOwnerConfig}
+              onResetOwnerConfig={handleResetOwnerConfig}
+            />
+          )}
 
-        <BackupModal
-          isOpen={backupModalState.open}
-          initialTab={backupModalState.tab}
-          onClose={() =>
-            setBackupModalState((prev) => ({ ...prev, open: false }))
-          }
-          currentBundle={backupBundle}
-          onImportBundle={handleImportBundle}
-          onPurgeLocalData={handlePurgeLocalData}
-        />
+          {backupModalState.open && (
+            <BackupModal
+              isOpen={backupModalState.open}
+              initialTab={backupModalState.tab}
+              onClose={() =>
+                setBackupModalState((prev) => ({ ...prev, open: false }))
+              }
+              currentBundle={backupBundle}
+              onImportBundle={handleImportBundle}
+              onPurgeLocalData={handlePurgeLocalData}
+              onStartCleanWorkspace={handleStartCleanWorkspace}
+            />
+          )}
 
-        <PreMortemReceiptModal
-          entry={receiptEntry}
-          onClose={() => setReceiptEntry(null)}
-        />
+          {receiptEntry && (
+            <PreMortemReceiptModal
+              entry={receiptEntry}
+              onClose={() => setReceiptEntry(null)}
+            />
+          )}
+
+          {legalModalOpen && (
+            <LegalDisclaimerModal
+              isOpen={legalModalOpen}
+              onClose={() => setLegalModalOpen(false)}
+            />
+          )}
+        </Suspense>
       </div>
     </I18nProvider>
   );
