@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://c-sharp-capital.vercel.app/sitemap.xml
