@@ -19,6 +19,7 @@ import {
   isValidWhopUniqueKeyFormat,
   maskLicenseKey,
 } from "./calculations";
+import { normalizeCognitiveBiases } from "./biasTracker";
 
 export const STORAGE_KEYS = {
   language: "csharp_capital_v1_language",
@@ -100,6 +101,7 @@ export const SEED_LEDGER_ENTRIES: DecisionLedgerEntry[] = [
     preMortemScenario:
       "Opportunity cost if risk assets rally +25%, tempting premature raid of the reserve bucket.",
     emotionalState: "CALM_ANALYTICAL",
+    cognitiveBiases: ["ANCHORING"],
     processDisciplineScore: 95,
     status: "VALIDATED",
     postMortemNotes: "Maintained 100% reserve discipline through Q4 volatility spike.",
@@ -119,6 +121,7 @@ export const SEED_LEDGER_ENTRIES: DecisionLedgerEntry[] = [
     preMortemScenario:
       "Trimmed exposure rallies another +30% post-sale, triggering FOMO re-entry.",
     emotionalState: "CALM_ANALYTICAL",
+    cognitiveBiases: ["LOSS_AVERSION", "ANCHORING"],
     processDisciplineScore: 92,
     status: "OPEN",
   },
@@ -134,6 +137,7 @@ export const SEED_LEDGER_ENTRIES: DecisionLedgerEntry[] = [
     falsificationTrigger: "Close below 20-day realized volatility band.",
     preMortemScenario: "Mean-reversion pullback stops out position at -14% inside 9 days.",
     emotionalState: "FOMO_URGENCY",
+    cognitiveBiases: ["HERDING_FOMO", "RECENCY_BIAS", "OVERCONFIDENCE"],
     processDisciplineScore: 54,
     status: "FALSIFIED",
     postMortemNotes:
@@ -153,6 +157,7 @@ export const SEED_LEDGER_ENTRIES: DecisionLedgerEntry[] = [
     preMortemScenario:
       "Temporary liquidity dip if cash reserve drops below 5 months burn.",
     emotionalState: "CALM_ANALYTICAL",
+    cognitiveBiases: ["SUNK_COST_FALLACY"],
     processDisciplineScore: 90,
     status: "VALIDATED",
   },
@@ -272,6 +277,7 @@ function normalizeLedgerEntries(raw: unknown, fallback: DecisionLedgerEntry[]): 
         item.emotionalState === "EUPHORIC_CONVICTION"
           ? item.emotionalState
           : "CALM_ANALYTICAL",
+      cognitiveBiases: normalizeCognitiveBiases(item.cognitiveBiases),
       processDisciplineScore: Math.round(finiteOr(item.processDisciplineScore, 50, 0, 100)),
       status:
         item.status === "OPEN" || item.status === "VALIDATED" || item.status === "FALSIFIED"

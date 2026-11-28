@@ -19,6 +19,7 @@ import {
   SUPPORTED_LANGUAGES,
   TRANSLATIONS,
 } from "./translations";
+import { BIAS_TRANSLATIONS } from "./biasTranslations";
 
 test("SUPPORTED_LANGUAGES includes Indonesian and 20 global languages", () => {
   assert.equal(SUPPORTED_LANGUAGES.length, 20);
@@ -174,4 +175,20 @@ test("getLanguageMeta marks Arabic as RTL and others as LTR", () => {
   assert.equal(getLanguageMeta("ar").dir, "rtl");
   assert.equal(getLanguageMeta("id").dir, "ltr");
   assert.equal(getLanguageMeta("en").dir, "ltr");
+});
+
+test("Every supported language has localized cognitive bias tracker strings and bias labels", () => {
+  const enBias = BIAS_TRANSLATIONS.en;
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const bt = BIAS_TRANSLATIONS[lang.code];
+    assert.ok(bt, `Missing bias translations for ${lang.code}`);
+    assert.ok(bt.sectionTitle.length > 0);
+    assert.ok(bt.biases.CONFIRMATION_BIAS.length > 0);
+    assert.ok(bt.biases.LOSS_AVERSION.length > 0);
+    if (lang.code !== "en") {
+      assert.notEqual(bt.sectionTitle, enBias.sectionTitle, `${lang.code} bias sectionTitle`);
+      assert.notEqual(bt.biases.CONFIRMATION_BIAS, enBias.biases.CONFIRMATION_BIAS, `${lang.code} confirmation bias`);
+      assert.notEqual(bt.biases.LOSS_AVERSION, enBias.biases.LOSS_AVERSION, `${lang.code} loss aversion`);
+    }
+  }
 });

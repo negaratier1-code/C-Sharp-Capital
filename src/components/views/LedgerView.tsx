@@ -1,21 +1,39 @@
 import React, { useMemo, useState } from "react";
-import { Download, FileCheck2, Plus, Printer, Search, Trash2 } from "lucide-react";
+import {
+  Download,
+  FileCheck2,
+  Plus,
+  Printer,
+  Search,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { APP_CONFIG } from "../../config/appConfig";
 import { useI18n } from "../../i18n/I18nContext";
+import { getBiasStrings } from "../../i18n/biasTranslations";
 import { getLocalizedLedgerEntry } from "../../i18n/localizedContent";
 import {
+  CognitiveBiasTag,
   DecisionLedgerEntry,
   DecisionStatus,
   EmotionalState,
 } from "../../types/finance";
+import {
+  COGNITIVE_BIAS_CATALOG,
+  getCognitiveBiasMeta,
+  normalizeCognitiveBiases,
+  toggleCognitiveBias,
+} from "../../utils/biasTracker";
 import { formatCurrency, scoreDecisionProcess } from "../../utils/calculations";
 import { buildLedgerReportSummary } from "../../utils/pdfHelpers";
 import { RationalitySparkline } from "../charts/RationalitySparkline";
+import { LedgerBiasTracker } from "./LedgerBiasTracker";
 
 interface LedgerViewProps {
   entries: DecisionLedgerEntry[];
   onAddEntry: (entry: DecisionLedgerEntry) => void;
   onUpdateStatus: (id: string, status: DecisionStatus) => void;
+  onUpdateBiases: (id: string, biases: CognitiveBiasTag[]) => void;
   onDeleteEntry: (id: string) => void;
   onPrintReceipt: (entry: DecisionLedgerEntry) => void;
 }
@@ -24,14 +42,19 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   entries,
   onAddEntry,
   onUpdateStatus,
+  onUpdateBiases,
   onDeleteEntry,
   onPrintReceipt,
 }) => {
   const { language, meta, t } = useI18n();
+  const bt = getBiasStrings(language);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<DecisionStatus | "ALL">(
     "ALL"
   );
+  const [selectedBiasFilter, setSelectedBiasFilter] =
+    useState<CognitiveBiasTag | null>(null);
+  const [editingBiasesId, setEditingBiasesId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
@@ -46,6 +69,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   const [preMortemScenario, setPreMortemScenario] = useState("");
   const [emotionalState, setEmotionalState] =
     useState<EmotionalState>("CALM_ANALYTICAL");
+  const [formBiases, setFormBiases] = useState<CognitiveBiasTag[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
   const localizedPairs = useMemo(
@@ -65,8 +89,11 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return localizedPairs.filter(({ raw, view }) => {
+      const entryBiases = normalizeCognitiveBiases(raw.cognitiveBiases);
       const matchesStatus =
         statusFilter === "ALL" || view.status === statusFilter;
+      const matchesBias =
+        !selectedBiasFilter || entryBiases.includes(selectedBiasFilter);
       const matchesSearch =
         !q ||
         view.title.toLowerCase().includes(q) ||
@@ -74,10 +101,11 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
         view.thesis.toLowerCase().includes(q) ||
         raw.title.toLowerCase().includes(q) ||
         raw.assetOrDomain.toLowerCase().includes(q) ||
-        raw.thesis.toLowerCase().includes(q);
-      return matchesStatus && matchesSearch;
+        raw.thesis.toLowerCase().includes(q) ||
+        entryBiases.some((tag) => bt.biases[tag].toLowerCase().includes(q));
+      return matchesStatus && matchesBias && matchesSearch;
     });
-  }, [localizedPairs, searchQuery, statusFilter]);
+  }, [localizedPairs, searchQuery, statusFilter, selectedBiasFilter, bt]);
 
   const avgDiscipline = useMemo(() => {
     if (entries.length === 0) return 0;
@@ -102,11 +130,14 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
     if (statusFilter !== "ALL") {
       parts.push(`${t.modals.statusLabel}: ${t.ledger.statuses[statusFilter]}`);
     }
+    if (selectedBiasFilter) {
+      parts.push(`${bt.filterActiveHint}: ${bt.biases[selectedBiasFilter]}`);
+    }
     if (searchQuery.trim()) {
       parts.push(`"${searchQuery.trim()}"`);
     }
     return parts.join(" · ");
-  }, [statusFilter, searchQuery, t]);
+  }, [statusFilter, selectedBiasFilter, searchQuery, t, bt]);
 
   const handlePrintLedger = () => {
     window.print();
@@ -160,6 +191,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       falsificationTrigger: falsificationTrigger.trim(),
       preMortemScenario: preMortemScenario.trim(),
       emotionalState,
+      cognitiveBiases: normalizeCognitiveBiases(formBiases),
       processDisciplineScore: score,
       status: "OPEN",
     };
@@ -169,6 +201,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
     setThesis("");
     setFalsificationTrigger("");
     setPreMortemScenario("");
+    setFormBiases([]);
     setFormError(null);
     setShowForm(false);
   };
@@ -290,6 +323,13 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Cognitive Bias Attribution & Longitudinal Tracker Sub-Section */}
+      <LedgerBiasTracker
+        entries={localizedViewEntries}
+        selectedBias={selectedBiasFilter}
+        onSelectBias={setSelectedBiasFilter}
+      />
 
       {/* Create Pre-Mortem Entry Form */}
       {showForm && (
@@ -469,6 +509,47 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   placeholder={t.ledger.placeholderPreMortem}
                   className="w-full rounded-md border border-[#1E2430] bg-[#090B0E] px-3 py-2 text-sm text-[#F8FAFC] focus:border-[#EF4444] focus:outline-none"
                 />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span className="block text-xs text-[#94A3B8]">
+                  {bt.fieldBiasesLabel}
+                </span>
+                <span className="font-mono text-[10px] text-[#64748B]">
+                  {bt.fieldBiasesHint}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {COGNITIVE_BIAS_CATALOG.map((biasMeta) => {
+                  const active = formBiases.includes(biasMeta.id);
+                  return (
+                    <button
+                      key={biasMeta.id}
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`form-bias-toggle-${biasMeta.id}`}
+                      onClick={() =>
+                        setFormBiases((prev) =>
+                          toggleCognitiveBias(prev, biasMeta.id)
+                        )
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+                        active
+                          ? "border-[#38BDF8] bg-[#171C26] text-[#F8FAFC]"
+                          : "border-[#1E2430] bg-[#090B0E] text-[#94A3B8] hover:text-[#F8FAFC]"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-xs shrink-0"
+                        style={{ backgroundColor: biasMeta.color }}
+                        aria-hidden="true"
+                      />
+                      <span>{bt.biases[biasMeta.id]}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -652,17 +733,60 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-[#1E2430]">
-                  <span className="font-mono text-[11px] text-[#64748B] print-muted">
-                    {t.ledger.stateLabel}:{" "}
-                    {t.ledger.emotions[entry.emotionalState]}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1E2430]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="font-mono text-[11px] text-[#64748B] print-muted">
+                      {t.ledger.stateLabel}:{" "}
+                      {t.ledger.emotions[entry.emotionalState]}
+                    </span>
+                    {normalizeCognitiveBiases(raw.cognitiveBiases).map(
+                      (tag) => {
+                        const bMeta = getCognitiveBiasMeta(tag);
+                        return (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1.5 rounded border border-[#1E2430] bg-[#090B0E] px-2 py-0.5 font-mono text-[10px] text-[#F8FAFC] print-muted"
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-xs shrink-0"
+                              style={{ backgroundColor: bMeta.color }}
+                              aria-hidden="true"
+                            />
+                            <span>{bt.biases[tag]}</span>
+                          </span>
+                        );
+                      }
+                    )}
+                  </div>
 
                   <div className="hidden print-only font-mono text-[11px] print-muted">
                     {t.modals.documentId}: {entry.id.toUpperCase()}
                   </div>
 
-                  <div className="no-print flex items-center gap-2">
+                  <div className="no-print flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      aria-expanded={editingBiasesId === entry.id}
+                      aria-label={`${bt.tagBiasesBtn}: ${entry.title}`}
+                      onClick={() =>
+                        setEditingBiasesId((prev) =>
+                          prev === entry.id ? null : entry.id
+                        )
+                      }
+                      data-testid={`entry-tag-biases-btn-${entry.id}`}
+                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        editingBiasesId === entry.id
+                          ? "border-[#F59E0B]/60 bg-[#F59E0B]/10 text-[#F59E0B]"
+                          : "border-[#1E2430] bg-[#090B0E] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#171C26]"
+                      }`}
+                    >
+                      <Tag className="h-3.5 w-3.5" />
+                      <span>
+                        {editingBiasesId === entry.id
+                          ? bt.closeTagsBtn
+                          : bt.tagBiasesBtn}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => onPrintReceipt(raw)}
@@ -681,6 +805,51 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {editingBiasesId === entry.id && (
+                  <div
+                    data-testid={`entry-bias-editor-${entry.id}`}
+                    className="no-print rounded-lg border border-[#1E2430] bg-[#090B0E] p-3 space-y-2"
+                  >
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
+                      {bt.fieldBiasesLabel}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {COGNITIVE_BIAS_CATALOG.map((biasMeta) => {
+                        const currentTags = normalizeCognitiveBiases(
+                          raw.cognitiveBiases
+                        );
+                        const isActive = currentTags.includes(biasMeta.id);
+                        return (
+                          <button
+                            key={biasMeta.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            data-testid={`entry-bias-toggle-${entry.id}-${biasMeta.id}`}
+                            onClick={() =>
+                              onUpdateBiases(
+                                entry.id,
+                                toggleCognitiveBias(currentTags, biasMeta.id)
+                              )
+                            }
+                            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition-colors ${
+                              isActive
+                                ? "border-[#38BDF8] bg-[#171C26] text-[#F8FAFC]"
+                                : "border-[#1E2430] bg-[#11141A] text-[#94A3B8] hover:text-[#F8FAFC]"
+                            }`}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-xs shrink-0"
+                              style={{ backgroundColor: biasMeta.color }}
+                              aria-hidden="true"
+                            />
+                            <span>{bt.biases[biasMeta.id]}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </article>
             );
           })}

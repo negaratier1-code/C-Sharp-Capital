@@ -14,6 +14,7 @@ import { StressTestView } from "./components/views/StressTestView";
 import { I18nProvider } from "./i18n/I18nContext";
 import { detectBrowserLanguage, LanguageCode } from "./i18n/translations";
 import {
+  CognitiveBiasTag,
   CSharpBackupBundle,
   DecisionLedgerEntry,
   DecisionStatus,
@@ -139,6 +140,17 @@ export default function App() {
     );
   };
 
+  const handleUpdateLedgerBiases = (
+    id: string,
+    cognitiveBiases: CognitiveBiasTag[]
+  ) => {
+    setLedger((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, cognitiveBiases } : item
+      )
+    );
+  };
+
   const handleDeleteLedgerEntry = (id: string) => {
     setLedger((prev) => prev.filter((item) => item.id !== id));
   };
@@ -255,6 +267,7 @@ export default function App() {
                 entries={ledger}
                 onAddEntry={handleAddLedgerEntry}
                 onUpdateStatus={handleUpdateLedgerStatus}
+                onUpdateBiases={handleUpdateLedgerBiases}
                 onDeleteEntry={handleDeleteLedgerEntry}
                 onPrintReceipt={setReceiptEntry}
               />

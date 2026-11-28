@@ -117,6 +117,16 @@ export type EmotionalState =
   | "LOSS_PANIC"
   | "EUPHORIC_CONVICTION";
 
+export type CognitiveBiasTag =
+  | "CONFIRMATION_BIAS"
+  | "LOSS_AVERSION"
+  | "HERDING_FOMO"
+  | "OVERCONFIDENCE"
+  | "RECENCY_BIAS"
+  | "SUNK_COST_FALLACY"
+  | "ANCHORING"
+  | "HYPERBOLIC_DISCOUNTING";
+
 export interface DecisionLedgerEntry {
   id: string;
   createdAt: string;
@@ -129,6 +139,7 @@ export interface DecisionLedgerEntry {
   falsificationTrigger: string;
   preMortemScenario: string;
   emotionalState: EmotionalState;
+  cognitiveBiases?: CognitiveBiasTag[];
   processDisciplineScore: number;
   status: DecisionStatus;
   postMortemNotes?: string;

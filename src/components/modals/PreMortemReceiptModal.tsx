@@ -2,8 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Download, Printer, X } from "lucide-react";
 import { APP_CONFIG } from "../../config/appConfig";
 import { useI18n } from "../../i18n/I18nContext";
+import { getBiasStrings } from "../../i18n/biasTranslations";
 import { getLocalizedLedgerEntry } from "../../i18n/localizedContent";
 import { DecisionLedgerEntry } from "../../types/finance";
+import {
+  getCognitiveBiasMeta,
+  normalizeCognitiveBiases,
+} from "../../utils/biasTracker";
 import { formatCurrency } from "../../utils/calculations";
 import { formatSignedPct } from "../../utils/pdfHelpers";
 
@@ -33,6 +38,8 @@ export const PreMortemReceiptModal: React.FC<PreMortemReceiptModalProps> = ({
   if (!entry) return null;
 
   const localized = getLocalizedLedgerEntry(entry, language);
+  const bt = getBiasStrings(language);
+  const taggedBiases = normalizeCognitiveBiases(localized.cognitiveBiases);
 
   const handlePrint = () => {
     window.print();
@@ -167,6 +174,30 @@ export const PreMortemReceiptModal: React.FC<PreMortemReceiptModalProps> = ({
               </div>
             </div>
           </div>
+
+          {taggedBiases.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#1E2430] pb-4">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#94A3B8] print-muted">
+                {bt.fieldBiasesLabel}:
+              </span>
+              {taggedBiases.map((tag) => {
+                const bMeta = getCognitiveBiasMeta(tag);
+                return (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#1E2430] bg-[#090B0E] px-2 py-0.5 font-mono text-[11px] text-[#F8FAFC] print-muted"
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-xs shrink-0"
+                      style={{ backgroundColor: bMeta.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{bt.biases[tag]}</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
 
           <div className="space-y-4 text-sm">
             <div>

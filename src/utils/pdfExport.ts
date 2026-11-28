@@ -1,7 +1,9 @@
 import { jsPDF } from "jspdf";
 import { APP_CONFIG } from "../config/appConfig";
-import type { TranslationStrings } from "../i18n/translations";
+import { getBiasStrings } from "../i18n/biasTranslations";
+import type { LanguageCode, TranslationStrings } from "../i18n/translations";
 import type { DecisionLedgerEntry } from "../types/finance";
+import { normalizeCognitiveBiases } from "./biasTracker";
 import { formatCurrency } from "./calculations";
 import {
   buildLedgerPdfFilename,
@@ -149,6 +151,7 @@ function measureLedgerCardHeight(
         ctx.measureText(s).width
       )
     : [];
+  const hasBiases = normalizeCognitiveBiases(entry.cognitiveBiases).length > 0;
 
   // Header + title + divider + 3/4 text sections + footer
   let h = 24; // top pad
@@ -160,6 +163,9 @@ function measureLedgerCardHeight(
   h += 22 + Math.max(1, preMortemLines.length) * 25 + 14;
   if (postMortemLines.length > 0) {
     h += 22 + postMortemLines.length * 25 + 14;
+  }
+  if (hasBiases) {
+    h += 24;
   }
   h += 38; // footer row (state + id)
 
@@ -261,6 +267,21 @@ function drawLedgerCard(
 
   if (layout.postMortemLines.length > 0) {
     drawSection(t.modals.secPostMortem, "#0369A1", layout.postMortemLines);
+  }
+
+  const biases = normalizeCognitiveBiases(entry.cognitiveBiases);
+  if (biases.length > 0) {
+    const langCode = (locale.split("-")[0] as LanguageCode) || "en";
+    const bt = getBiasStrings(langCode);
+    ctx.font = `600 13px ${FONT_MONO}`;
+    ctx.fillStyle = "#B45309";
+    drawAlignedText(
+      ctx,
+      `${bt.fieldBiasesLabel}: ${biases.map((b) => bt.biases[b]).join(" · ")}`,
+      startX,
+      cy,
+      textAlign
+    );
   }
 
   // Card footer divider + emotional state + entry ID
